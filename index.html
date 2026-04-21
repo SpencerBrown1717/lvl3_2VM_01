@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Open CLAW | Dual VM System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #ffffff;
+    --panel: #fafafa;
+    --ink: #0f0f10;
+    --soft: #5f6368;
+    --line: rgba(15, 15, 16, 0.10);
+    --glow: rgba(0, 0, 0, 0.05);
+    --shadow: 0 20px 60px rgba(0, 0, 0, 0.08);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Inter", system-ui, sans-serif;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(14px, 2vw, 28px);
+    overflow-x: hidden;
+    position: relative;
+    background:
+      radial-gradient(circle at 50% 35%, rgba(0, 0, 0, 0.03), transparent 32%),
+      linear-gradient(to bottom, #ffffff, #fcfcfc);
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 56px 56px;
+    opacity: 0.28;
+    mask-image: radial-gradient(circle at center, black 30%, transparent 82%);
+    -webkit-mask-image: radial-gradient(circle at center, black 30%, transparent 82%);
+  }
+
+  .shell {
+    width: min(1200px, 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    z-index: 2;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--soft);
+    margin-bottom: 14px;
+    text-align: center;
+  }
+
+  .title {
+    font-family: "Instrument Serif", serif;
+    font-style: italic;
+    font-size: clamp(32px, 5vw, 62px);
+    line-height: 0.98;
+    font-weight: 400;
+    letter-spacing: -0.03em;
+    text-align: center;
+    margin-bottom: 10px;
+    max-width: 10ch;
+  }
+
+  .title em {
+    font-style: italic;
+    color: #000;
+  }
+
+  .subtitle {
+    text-align: center;
+    max-width: 760px;
+    font-size: clamp(13px, 1.5vw, 16px);
+    line-height: 1.6;
+    color: var(--soft);
+    margin-bottom: clamp(20px, 3vw, 36px);
+    padding-inline: 10px;
+  }
+
+  .stage-wrap {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.84);
+    border: 1px solid rgba(15, 15, 16, 0.08);
+    box-shadow: var(--shadow);
+    border-radius: clamp(18px, 2vw, 30px);
+    padding: clamp(10px, 1.8vw, 22px);
+  }
+
+  .stage {
+    width: 100%;
+    position: relative;
+    border-radius: clamp(14px, 1.6vw, 24px);
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.018), transparent 34%),
+      linear-gradient(to bottom, rgba(0,0,0,0.01), rgba(0,0,0,0.02));
+    border: 1px solid rgba(15, 15, 16, 0.06);
+    aspect-ratio: 16 / 9;
+    min-height: 300px;
+  }
+
+  svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .label,
+  .vm-label {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+
+  .label .main {
+    font-family: "Instrument Serif", serif;
+    font-style: italic;
+    font-size: clamp(18px, 1.9vw, 28px);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .label .sub,
+  .vm-label .id {
+    display: block;
+    margin-top: 8px;
+    font-size: clamp(9px, 0.75vw, 10px);
+    font-weight: 600;
+    letter-spacing: 0.20em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+
+  .vm-label .id {
+    margin-top: 0;
+    margin-bottom: 6px;
+  }
+
+  .vm-label .name {
+    font-family: "Instrument Serif", serif;
+    font-style: italic;
+    font-size: clamp(22px, 2vw, 30px);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .footer {
+    margin-top: 16px;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--soft);
+    text-align: center;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #000;
+    animation: pulse 1.8s ease-in-out infinite;
+    box-shadow: 0 0 0 0 rgba(0, 0, 0, 0.18);
+    flex: 0 0 auto;
+  }
+
+  @keyframes pulse {
+    0%, 100% {
+      opacity: 0.45;
+      transform: scale(1);
+      box-shadow: 0 0 0 0 rgba(0, 0, 0, 0.18);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.2);
+      box-shadow: 0 0 0 10px rgba(0, 0, 0, 0);
+    }
+  }
+
+  @media (max-width: 980px) {
+    .stage {
+      aspect-ratio: 1.28 / 1;
+      min-height: 420px;
+    }
+
+    .label.left {
+      left: 14% !important;
+      top: 50% !important;
+    }
+
+    .label.right {
+      left: 86% !important;
+      top: 50% !important;
+    }
+
+    .vm-label.top {
+      top: 30% !important;
+    }
+
+    .vm-label.bottom {
+      top: 70% !important;
+    }
+  }
+
+  @media (max-width: 720px) {
+    body {
+      align-items: flex-start;
+    }
+
+    .shell {
+      padding-top: 8px;
+    }
+
+    .title {
+      max-width: none;
+    }
+
+    .stage {
+      aspect-ratio: 1 / 1.2;
+      min-height: 540px;
+    }
+
+    .label .main,
+    .vm-label .name {
+      white-space: normal;
+    }
+
+    .label.left {
+      left: 50% !important;
+      top: 12% !important;
+    }
+
+    .label.right {
+      left: 50% !important;
+      top: 88% !important;
+    }
+
+    .vm-label.top {
+      left: 50% !important;
+      top: 27% !important;
+    }
+
+    .vm-label.bottom {
+      left: 50% !important;
+      top: 73% !important;
+    }
+  }
+
+  @media (max-width: 480px) {
+    body {
+      padding: 12px;
+    }
+
+    .eyebrow {
+      font-size: 10px;
+      letter-spacing: 0.18em;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+
+    .stage-wrap {
+      padding: 8px;
+    }
+
+    .stage {
+      min-height: 500px;
+      aspect-ratio: 0.92 / 1.2;
+    }
+
+    .footer {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+    }
+  }
+</style>
+</head>
+<body>
+  <main class="shell">
+    <div class="eyebrow">Open CLAW System</div>
+    <h1 class="title">Two machines. <em>One solution.</em></h1>
+    <p class="subtitle">
+      A simple visual for how one problem enters, two coordinated Open CLAW virtual machines process in parallel, and one clean solution comes out.
+    </p>
+
+    <section class="stage-wrap">
+      <div class="stage">
+        <svg viewBox="0 0 1100 620" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <defs>
+            <radialGradient id="nodeGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="rgba(0,0,0,0.10)" />
+              <stop offset="100%" stop-color="rgba(0,0,0,0)" />
+            </radialGradient>
+
+            <filter id="softBlur" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="8" />
+            </filter>
+
+            <path id="pIn1" d="M 120 310 C 220 310, 290 310, 360 250 S 420 180, 450 180" />
+            <path id="pIn2" d="M 120 310 C 220 310, 290 310, 360 370 S 420 440, 450 440" />
+            <path id="pOut1" d="M 650 180 C 730 180, 780 220, 820 270 S 900 310, 980 310" />
+            <path id="pOut2" d="M 650 440 C 730 440, 780 400, 820 350 S 900 310, 980 310" />
+          </defs>
+
+          <circle cx="550" cy="310" r="220" fill="url(#nodeGlow)" filter="url(#softBlur)" opacity="0.9" />
+
+          <path d="M 120 310 C 220 310, 290 310, 360 250 S 420 180, 450 180"
+                stroke="rgba(0,0,0,0.16)"
+                stroke-width="1.5"
+                fill="none"
+                stroke-dasharray="4 8"
+                stroke-linecap="round"/>
+          <path d="M 120 310 C 220 310, 290 310, 360 370 S 420 440, 450 440"
+                stroke="rgba(0,0,0,0.16)"
+                stroke-width="1.5"
+                fill="none"
+                stroke-dasharray="4 8"
+                stroke-linecap="round"/>
+          <path d="M 650 180 C 730 180, 780 220, 820 270 S 900 310, 980 310"
+                stroke="rgba(0,0,0,0.16)"
+                stroke-width="1.5"
+                fill="none"
+                stroke-dasharray="4 8"
+                stroke-linecap="round"/>
+          <path d="M 650 440 C 730 440, 780 400, 820 350 S 900 310, 980 310"
+                stroke="rgba(0,0,0,0.16)"
+                stroke-width="1.5"
+                fill="none"
+                stroke-dasharray="4 8"
+                stroke-linecap="round"/>
+
+          <g>
+            <circle cx="120" cy="310" r="42" fill="#fff" stroke="rgba(0,0,0,0.12)" stroke-width="1.5"/>
+            <circle cx="120" cy="310" r="24" fill="#000"/>
+            <circle cx="120" cy="310" r="24" fill="none" stroke="rgba(0,0,0,0.18)" stroke-width="1.5">
+              <animate attributeName="r" values="24;38;24" dur="2.6s" repeatCount="indefinite"/>
+              <animate attributeName="opacity" values="0.45;0;0.45" dur="2.6s" repeatCount="indefinite"/>
+            </circle>
+          </g>
+
+          <g>
+            <circle cx="980" cy="310" r="42" fill="#fff" stroke="rgba(0,0,0,0.12)" stroke-width="1.5"/>
+            <circle cx="980" cy="310" r="24" fill="#000"/>
+            <circle cx="980" cy="310" r="24" fill="none" stroke="rgba(0,0,0,0.18)" stroke-width="1.5">
+              <animate attributeName="r" values="24;38;24" dur="2.6s" begin="1.1s" repeatCount="indefinite"/>
+              <animate attributeName="opacity" values="0.45;0;0.45" dur="2.6s" begin="1.1s" repeatCount="indefinite"/>
+            </circle>
+          </g>
+
+          <g>
+            <rect x="450" y="115" width="200" height="130" rx="24" fill="rgba(255,255,255,0.92)" stroke="rgba(0,0,0,0.12)" stroke-width="1.5"/>
+            <rect x="465" y="130" width="170" height="100" rx="18" fill="rgba(0,0,0,0.025)" stroke="rgba(0,0,0,0.07)" stroke-width="1"/>
+            <circle cx="480" cy="145" r="4" fill="#000">
+              <animate attributeName="opacity" values="1;0.35;1" dur="1.3s" repeatCount="indefinite"/>
+            </circle>
+
+            <rect x="495" y="188" width="8" height="18" rx="4" fill="#000" opacity="0.85">
+              <animate attributeName="height" values="18;10;24;14;18" dur="1.4s" repeatCount="indefinite"/>
+              <animate attributeName="y" values="188;196;182;192;188" dur="1.4s" repeatCount="indefinite"/>
+            </rect>
+            <rect x="509" y="188" width="8" height="26" rx="4" fill="#000" opacity="0.75">
+              <animate attributeName="height" values="26;14;20;10;26" dur="1.4s" begin="0.1s" repeatCount="indefinite"/>
+              <animate attributeName="y" values="180;192;186;196;180" dur="1.4s" begin="0.1s" repeatCount="indefinite"/>
+            </rect>
+            <rect x="523" y="188" width="8" height="14" rx="4" fill="#000" opacity="0.65">
+              <animate attributeName="height" values="14;22;12;20;14" dur="1.4s" begin="0.2s" repeatCount="indefinite"/>
+              <animate attributeName="y" values="194;186;196;188;194" dur="1.4s" begin="0.2s" repeatCount="indefinite"/>
+            </rect>
+            <rect x="537" y="188" width="8" height="22" rx="4" fill="#000" opacity="0.82">
+              <animate attributeName="height" values="22;12;26;16;22" dur="1.4s" begin="0.3s" repeatCount="indefinite"/>
+              <animate attributeName="y" values="186;196;182;192;186" dur="1.4s" begin="0.3s" repeatCount="indefinite"/>
+            </rect>
+            <rect x="551" y="188" width="8" height="16" rx="4" fill="#000" opacity="0.72">
+              <animate attributeName="height" values="16;24;10;20;16" dur="1.4s" begin="0.15s" repeatCount="indefinite"/>
+              <animate attributeName="y" values="192;184;198;188;192" dur="1.4s" begin="0.15s" repeatCount="indefinite"/>
+            </rect>
+          </g>
+
+          <g>
+            <rect x="450" y="375" width="200" height="130" rx="24" fill="rgba(255,255,255,0.92)" stroke="rgba(0,0,0,0.12)" stroke-width="1.5"/>
+            <rect x="465" y="390" width="170" height="100" rx="18" fill="rgba(0,0,0,0.025)" stroke="rgba(0,0,0,0.07)" stroke-width="1"/>
+            <circle cx="480" cy="405" r="4" fill="#000">
+              <animate attributeName="opacity" values="0.35;1;0.35" dur="1.3s" repeatCount="indefinite"/>
+            </circle>
+
+            <rect x="495" y="448" width="8" height="20" rx="4" fill="#000" opacity="0.85">
+              <animate attributeName="height" values="20;12;24;14;20" dur="1.4s" begin="0.35s" repeatCount="indefinite"/>
+              <animate attributeName="y" values="448;456;444;450;448" dur="1.4s" begin="0.35s" repeatCount="indefinite"/>
+            </rect>
+            <rect x="509" y="448" width="8" height="14" rx="4" fill="#000" opacity="0.75">
+              <animate attributeName="height" values="14;24;16;22;14" dur="1.4s" begin="0.45s" repeatCount="indefinite"/>
+              <animate attributeName="y" values="454;444;452;446;454" dur="1.4s" begin="0.45s" repeatCount="indefinite"/>
+            </rect>
+            <rect x="523" y="448" width="8" height="24" rx="4" fill="#000" opacity="0.65">
+              <animate attributeName="height" values="24;10;20;14;24" dur="1.4s" begin="0.55s" repeatCount="indefinite"/>
+              <animate attributeName="y" values="444;458;448;454;444" dur="1.4s" begin="0.55s" repeatCount="indefinite"/>
+            </rect>
+            <rect x="537" y="448" width="8" height="12" rx="4" fill="#000" opacity="0.82">
+              <animate attributeName="height" values="12;20;14;26;12" dur="1.4s" begin="0.25s" repeatCount="indefinite"/>
+              <animate attributeName="y" values="456;448;454;442;456" dur="1.4s" begin="0.25s" repeatCount="indefinite"/>
+            </rect>
+            <rect x="551" y="448" width="8" height="18" rx="4" fill="#000" opacity="0.72">
+              <animate attributeName="height" values="18;10;22;14;18" dur="1.4s" begin="0.65s" repeatCount="indefinite"/>
+              <animate attributeName="y" values="450;458;446;454;450" dur="1.4s" begin="0.65s" repeatCount="indefinite"/>
+            </rect>
+          </g>
+
+          <line x1="550" y1="245" x2="550" y2="375"
+                stroke="rgba(0,0,0,0.14)"
+                stroke-width="1.5"
+                stroke-dasharray="4 8"
+                stroke-linecap="round"/>
+          <circle cx="550" cy="245" r="4" fill="#000">
+            <animate attributeName="cy" values="245;375;245" dur="1.9s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="1;0.35;1" dur="1.9s" repeatCount="indefinite"/>
+          </circle>
+
+          <circle r="5" fill="#000">
+            <animateMotion dur="3.1s" repeatCount="indefinite">
+              <mpath href="#pIn1" />
+            </animateMotion>
+            <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="3.1s" repeatCount="indefinite"/>
+          </circle>
+
+          <circle r="5" fill="#000">
+            <animateMotion dur="3.1s" begin="0.45s" repeatCount="indefinite">
+              <mpath href="#pIn2" />
+            </animateMotion>
+            <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="3.1s" begin="0.45s" repeatCount="indefinite"/>
+          </circle>
+
+          <circle r="5" fill="#000">
+            <animateMotion dur="3.1s" begin="1.4s" repeatCount="indefinite">
+              <mpath href="#pOut1" />
+            </animateMotion>
+            <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="3.1s" begin="1.4s" repeatCount="indefinite"/>
+          </circle>
+
+          <circle r="5" fill="#000">
+            <animateMotion dur="3.1s" begin="1.85s" repeatCount="indefinite">
+              <mpath href="#pOut2" />
+            </animateMotion>
+            <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="3.1s" begin="1.85s" repeatCount="indefinite"/>
+          </circle>
+        </svg>
+
+        <div class="overlay">
+          <div class="label left" style="left: 10.9%; top: 50%;">
+            <span class="main">Problem in</span>
+            <span class="sub">Input</span>
+          </div>
+
+          <div class="label right" style="left: 89.1%; top: 50%;">
+            <span class="main">Solution out</span>
+            <span class="sub">Output</span>
+          </div>
+
+          <div class="vm-label top" style="left: 50%; top: 29.2%;">
+            <div class="id">VM 01</div>
+            <div class="name">open claw</div>
+          </div>
+
+          <div class="vm-label bottom" style="left: 50%; top: 71.2%;">
+            <div class="id">VM 02</div>
+            <div class="name">open claw</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">
+      <span class="dot"></span>
+      <span>System running • Both nodes coordinated</span>
+    </div>
+  </main>
+</body>
+</html>
